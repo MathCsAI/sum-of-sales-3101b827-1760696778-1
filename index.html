@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loading Sales Summary...</title>
+    
+    <!-- Bootstrap 5 CSS from CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" 
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .container {
+            margin-top: 50px;
+        }
+        .card {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .spinner-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 150px; /* Ensure spinner is visible even if content is small */
+        }
+        .error-message {
+            color: #dc3545;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="card p-4">
+            <h1 class="card-title text-center mb-4">Sales Data Summary</h1>
+            
+            <!-- Loading Spinner -->
+            <div id="loading-spinner" class="spinner-container text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="ms-3 mb-0">Loading sales data...</p>
+            </div>
+
+            <!-- Application Content (initially hidden) -->
+            <div id="app-content" class="d-none">
+                <div class="alert alert-info text-center" role="alert">
+                    <p class="mb-0">This page dynamically calculates the total sales from an embedded CSV dataset.</p>
+                </div>
+                <div class="text-center mt-4">
+                    <h3>Total Sales:</h3>
+                    <p id="total-sales" class="display-4 text-success fw-bold">Calculating...</p>
+                </div>
+            </div>
+
+            <!-- Error Message (initially hidden) -->
+            <div id="error-message" class="alert alert-danger d-none mt-4 error-message" role="alert">
+                An unexpected error occurred.
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS from CDN (bundle includes Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" 
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+
+    <script>
+        // CRITICAL REQUIREMENT: Attachments provided as data URIs must be parsed and used in JavaScript.
+        // The data.csv content is embedded here as a base64 data URI.
+        const dataUri = "data:text/csv;base64,cHJvZHVjdCxyZWdpb24sc2FsZXMKV2lkZ2V0LE5vcnRoLDUwMApHYWRnZXQsU291dGgsNzUwClRvb2wsRWFzdCw2MDAKRGV2aWNlLFdlc3QsODUw";
+
+        /**
+         * Main application logic executed after the DOM is fully loaded.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // Get references to DOM elements for displaying results, loading state, and errors.
+            const totalSalesElement = document.getElementById('total-sales');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            const errorMessage = document.getElementById('error-message');
+            const appContent = document.getElementById('app-content');
+
+            // Set the document title as per requirements.
+            document.title = 'Sales Summary test-seed-1';
+
+            // Initial state: show loading spinner, hide main content and error message.
+            if (loadingSpinner) loadingSpinner.classList.remove('d-none');
+            if (appContent) appContent.classList.add('d-none');
+            if (errorMessage) errorMessage.classList.add('d-none');
+
+            // Use a try-catch block for robust error handling during data processing.
+            try {
+                // 1. Parse the base64 data URI to get the plain CSV text.
+                const base64Content = dataUri.split(',')[1];
+                const csvText = atob(base64Content); // Decode base64 string
+
+                // 2. Simple CSV parsing logic.
+                const lines = csvText.trim().split('\n');
+                if (lines.length === 0) {
+                    throw new Error('CSV data is empty.');
+                }
+
+                // Extract header to find the 'sales' column dynamically.
+                const header = lines[0].split(',');
+                const salesColumnIndex = header.indexOf('sales');
+
+                if (salesColumnIndex === -1) {
+                    throw new Error('Sales column not found in CSV header. Expected "sales".');
+                }
+
+                let totalSales = 0;
+                // Iterate through data rows (skipping the header row).
+                for (let i = 1; i < lines.length; i++) {
+                    const columns = lines[i].split(',');
+                    // Ensure the row has enough columns and parse the sales value.
+                    if (columns.length > salesColumnIndex) {
+                        const salesValue = parseFloat(columns[salesColumnIndex]);
+                        if (!isNaN(salesValue)) {
+                            totalSales += salesValue;
+                        } else {
+                            // Log a warning for non-numeric sales values without crashing.
+                            console.warn(`Skipping non-numeric sales value in row ${i + 1}: "${columns[salesColumnIndex]}"`);
+                        }
+                    } else {
+                        console.warn(`Skipping malformed row ${i + 1}: "${lines[i]}". Not enough columns.`);
+                    }
+                }
+
+                // 3. Display the calculated total sales in the designated element.
+                if (totalSalesElement) {
+                    // Format the number for better readability.
+                    totalSalesElement.textContent = `$${totalSales.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+                } else {
+                    console.error("CRITICAL ERROR: Element with ID 'total-sales' not found in the DOM.");
+                    throw new Error("Required display element missing.");
+                }
+
+            } catch (error) {
+                // Handle any errors that occur during data processing or DOM manipulation.
+                console.error('Failed to process sales data:', error);
+                if (errorMessage) {
+                    errorMessage.textContent = `Error: ${error.message}. Please check the console for more details.`;
+                    errorMessage.classList.remove('d-none'); // Show error message
+                }
+                if (totalSalesElement) {
+                    totalSalesElement.textContent = 'Error loading sales data.'; // Update display with error
+                    totalSalesElement.classList.remove('text-success');
+                    totalSalesElement.classList.add('text-danger');
+                }
+            } finally {
+                // Always hide the loading spinner and show the main content (or error message if applicable).
+                if (loadingSpinner) loadingSpinner.classList.add('d-none');
+                if (appContent) appContent.classList.remove('d-none');
+            }
+        });
+    </script>
+</body>
+</html>
